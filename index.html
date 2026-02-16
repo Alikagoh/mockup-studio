@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mockup Studio Pro - Complete Platform</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0a0a0a; color: #fff; height: 100vh; overflow: hidden; }
+        
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; height: 60px; }
+        .header h1 { font-size: 1.3em; font-weight: 600; }
+        .header p { opacity: 0.9; font-size: 0.85em; }
+        
+        .workspace { display: flex; height: calc(100vh - 60px); }
+        
+        /* LEFT TOOLBAR */
+        .toolbar { width: 320px; background: #141414; border-right: 1px solid #333; display: flex; flex-direction: column; overflow-y: auto; }
+        .tool-section { padding: 20px; border-bottom: 1px solid #222; }
+        .tool-section:last-child { border-bottom: none; }
+        .section-title { font-size: 0.7em; text-transform: uppercase; letter-spacing: 1.5px; color: #666; margin-bottom: 15px; font-weight: 700; }
+        
+        /* Upload Boxes */
+        .upload-box { border: 2px dashed #444; border-radius: 12px; padding: 30px 20px; text-align: center; cursor: pointer; transition: all 0.3s; background: #1a1a1a; margin-bottom: 15px; position: relative; overflow: hidden; }
+        .upload-box:hover { border-color: #667eea; background: #1f1f2e; }
+        .upload-box.has-image { border-style: solid; border-color: #4caf50; background: #1a2f1a; }
+        .upload-icon { font-size: 32px; margin-bottom: 10px; display: block; }
+        .upload-text { font-size: 0.9em; color: #aaa; }
+        .upload-text small { display: block; margin-top: 5px; opacity: 0.7; font-size: 0.85em; }
+        .upload-input { display: none; }
+        .upload-preview { width: 100%; height: 100px; object-fit: cover; border-radius: 8px; margin-top: 10px; display: none; }
+        .upload-box.has-image .upload-preview { display: block; }
+        .upload-box.has-image .upload-icon { display: none; }
+        .upload-box.has-image .upload-text { font-size: 0.8em; color: #4caf50; }
+        
+        /* Photo Library */
+        .photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-height: 250px; overflow-y: auto; }
+        .photo-item { aspect-ratio: 1; background: #1f1f1f; border-radius: 8px; overflow: hidden; cursor: grab; border: 2px solid transparent; transition: all 0.2s; position: relative; }
+        .photo-item:hover { border-color: #667eea; transform: scale(1.05); box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3); }
+        .photo-item.dragging { opacity: 0.4; cursor: grabbing; }
+        .photo-item img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+        .photo-label { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(to top, rgba(0,0,0,0.9), transparent); padding: 8px 6px 6px; font-size: 0.7em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .remove-photo { position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; background: #dc3545; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; opacity: 0; transition: opacity 0.2s; }
+        .photo-item:hover .remove-photo { opacity: 1; }
+        
+        /* Color Controls */
+        .color-item { display: flex; align-items: center; justify-content: space-between; padding: 12px; background: #1a1a1a; border-radius: 10px; margin-bottom: 10px; border: 1px solid #333; transition: border-color 0.2s; }
+        .color-item:hover { border-color: #444; }
+        .color-info { display: flex; flex-direction: column; }
+        .color-name { font-size: 0.9em; color: #ddd; margin-bottom: 3px; font-weight: 500; }
+        .color-value { font-size: 0.75em; color: #667eea; font-family: 'Courier New', monospace; }
+        .color-swatch { width: 40px; height: 40px; border-radius: 8px; border: 2px solid #555; cursor: pointer; position: relative; overflow: hidden; transition: transform 0.2s; }
+        .color-swatch:hover { transform: scale(1.1); }
+        .color-swatch input[type="color"] { position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; cursor: pointer; opacity: 0; }
+        
+        /* RIGHT CANVAS */
+        .canvas-container { flex: 1; background: #0a0a0a; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: 30px; }
+        .mockup-wrapper { position: relative; border-radius: 16px; overflow: hidden; box-shadow: 0 25px 80px rgba(0,0,0,0.6); background: #000; max-width: 100%; max-height: 100%; }
+        #mainCanvas { display: block; max-width: 100%; max-height: calc(100vh - 200px); }
+        .drop-indicator { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(102, 126, 234, 0.25); border: 4px dashed #667eea; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s; pointer-events: none; border-radius: 16px; }
+        .drop-indicator.active { opacity: 1; }
+        .drop-message { background: rgba(102, 126, 234, 0.95); padding: 20px 40px; border-radius: 50px; font-weight: 700; font-size: 1.2em; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+        
+        .canvas-controls { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; background: rgba(20,20,20,0.95); padding: 15px; border-radius: 12px; backdrop-filter: blur(20px); border: 1px solid #333; }
+        .canvas-btn { padding: 12px 24px; background: #2a2a2a; border: 1px solid #444; border-radius: 8px; color: #fff; cursor: pointer; font-size: 0.9em; font-weight: 600; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
+        .canvas-btn:hover { background: #333; border-color: #667eea; transform: translateY(-2px); }
+        .canvas-btn.primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3); }
+        .canvas-btn.primary:hover { box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4); }
+        .canvas-btn.danger { background: #dc3545; border-color: #dc3545; }
+        .canvas-btn.danger:hover { background: #c82333; }
+        
+        .hint { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(102, 126, 234, 0.15); border: 1px solid rgba(102, 126, 234, 0.3); padding: 12px 24px; border-radius: 30px; font-size: 0.9em; color: #667eea; pointer-events: none; font-weight: 500; }
+        .hint.hidden { display: none; }
+        
+        .empty-state { text-align: center; color: #555; padding: 40px 20px; font-size: 0.9em; line-height: 1.6; }
+        .empty-state-icon { font-size: 48px; margin-bottom: 15px; opacity: 0.5; }
+        
+        .status-badge { position: absolute; top: 20px; right: 20px; background: rgba(76, 175, 80, 0.2); border: 1px solid #4caf50; color: #4caf50; padding: 8px 16px; border-radius: 20px; font-size: 0.8em; font-weight: 600; opacity: 0; transition: opacity 0.3s; }
+        .status-badge.show { opacity: 1; }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .modal { background: #1a1a1a; border-radius: 20px; padding: 40px; max-width: 500px; width: 90%; border: 1px solid #333; transform: scale(0.9); transition: transform 0.3s; }
+        .modal-overlay.active .modal { transform: scale(1); }
+        .modal h2 { margin-bottom: 20px; color: #667eea; }
+        .modal ol { margin-left: 20px; line-height: 2; color: #ccc; }
+        .modal li { margin-bottom: 10px; }
+        .modal-btn { width: 100%; padding: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; border-radius: 10px; color: white; font-weight: 600; cursor: pointer; margin-top: 20px; font-size: 1em; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>🎨 Mockup Studio Pro</h1>
+            <p>Upload template & designs • Drag & drop • Customize • Export</p>
+        </div>
+        <div class="status-badge" id="statusBadge">✓ Ready</div>
+    </div>
+
+    <div class="workspace">
+        <!-- LEFT TOOLBAR -->
+        <div class="toolbar">
+            <!-- Mockup Template Upload -->
+            <div class="tool-section">
+                <div class="section-title">Step 1: Mockup Template</div>
+                <div class="upload-box" id="mockupUploadBox" onclick="document.getElementById('mockupInput').click()">
+                    <span class="upload-icon">🖼️</span>
+                    <span class="upload-text">
+                        Upload mockup template
+                        <small>Your product photo with blank label</small>
+                    </span>
+                    <img class="upload-preview" id="mockupPreview">
+                </div>
+                <input type="file" id="mockupInput" class="upload-input" accept="image/*">
+            </div>
+            
+            <!-- Label Designs Upload -->
+            <div class="tool-section">
+                <div class="section-title">Step 2: Label Designs</div>
+                <div class="upload-box" id="designUploadBox" onclick="document.getElementById('designInput').click()">
+                    <span class="upload-icon">🏷️</span>
+                    <span class="upload-text">
+                        Upload label designs
+                        <small>Drag these onto your mockup</small>
+                    </span>
+                </div>
+                <input type="file" id="designInput" class="upload-input" accept="image/*" multiple>
+                
+                <div class="photo-grid" id="designGrid" style="margin-top: 15px;">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📂</div>
+                        No designs yet.<br>Upload your labels!
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Scene Colors -->
+            <div class="tool-section">
+                <div class="section-title">Step 3: Customize Colors</div>
+                
+                <div class="color-item">
+                    <div class="color-info">
+                        <div class="color-name">🧱 Wall Tiles</div>
+                        <div class="color-value" id="wallHex">#7BA7BC</div>
+                    </div>
+                    <div class="color-swatch" style="background: #7BA7BC;">
+                        <input type="color" id="wallColor" value="#7BA7BC" oninput="updateSceneColor('wall', this.value)">
+                    </div>
+                </div>
+                
+                <div class="color-item">
+                    <div class="color-info">
+                        <div class="color-name">📦 Shelf</div>
+                        <div class="color-value" id="shelfHex">#7BA7BC</div>
+                    </div>
+                    <div class="color-swatch" style="background: #7BA7BC;">
+                        <input type="color" id="shelfColor" value="#7BA7BC" oninput="updateSceneColor('shelf', this.value)">
+                    </div>
+                </div>
+                
+                <div class="color-item">
+                    <div class="color-info">
+                        <div class="color-name">🎩 Cap</div>
+                        <div class="color-value" id="capHex">#8BBCD4</div>
+                    </div>
+                    <div class="color-swatch" style="background: #8BBCD4;">
+                        <input type="color" id="capColor" value="#8BBCD4" oninput="updateSceneColor('cap', this.value)">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT CANVAS -->
+        <div class="canvas-container" id="canvasArea">
+            <div class="hint" id="canvasHint">👆 Upload mockup template to start</div>
+            
+            <div class="mockup-wrapper" id="mockupWrapper" style="display: none;">
+                <canvas id="mainCanvas" width="800" height="1000"></canvas>
+                <div class="drop-indicator" id="dropIndicator">
+                    <div class="drop-message">Drop Label Here</div>
+                </div>
+            </div>
+            
+            <div class="canvas-controls" id="canvasControls" style="display: none;">
+                <button class="canvas-btn" onclick="resetTransform()">🔄 Reset Position</button>
+                <button class="canvas-btn danger" onclick="clearLabels()">🗑️ Clear Labels</button>
+                <button class="canvas-btn primary" onclick="downloadMockup()">📥 Download HD</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Instructions Modal -->
+    <div class="modal-overlay" id="instructionsModal">
+        <div class="modal">
+            <h2>🚀 Welcome to Mockup Studio</h2>
+            <ol>
+                <li><strong>Upload mockup template</strong> - Your product photo with blank area</li>
+                <li><strong>Upload label designs</strong> - Your artwork/labels</li>
+                <li><strong>Drag & drop</strong> - Drag labels onto the mockup</li>
+                <li><strong>Position & resize</strong> - Move, scale, rotate on the canvas</li>
+                <li><strong>Change colors</strong> - Customize scene colors in real-time</li>
+                <li><strong>Download</strong> - Export high-res mockup</li>
+            </ol>
+            <button class="modal-btn" onclick="closeModal()">Get Started</button>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Fabric canvas
+        const canvas = new fabric.Canvas('mainCanvas', {
+            preserveObjectStacking: true,
+            selection: true,
+            backgroundColor: '#000'
+        });
+
+        // State
+        let mockupImage = null;
+        let designs = [];
+        let draggedDesign = null;
+        let colorOverlays = {};
+        let canvasReady = false;
+
+        // DOM Elements
+        const mockupUploadBox = document.getElementById('mockupUploadBox');
+        const mockupInput = document.getElementById('mockupInput');
+        const mockupPreview = document.getElementById('mockupPreview');
+        const designInput = document.getElementById('designInput');
+        const designGrid = document.getElementById('designGrid');
+        const mockupWrapper = document.getElementById('mockupWrapper');
+        const canvasHint = document.getElementById('canvasHint');
+        const canvasControls = document.getElementById('canvasControls');
+        const dropIndicator = document.getElementById('dropIndicator');
+        const canvasArea = document.getElementById('canvasArea');
+        const statusBadge = document.getElementById('statusBadge');
+
+        // Show instructions on first load
+        window.onload = function() {
+            document.getElementById('instructionsModal').classList.add('active');
+        };
+
+        function closeModal() {
+            document.getElementById('instructionsModal').classList.remove('active');
+        }
+
+        // Mockup Upload
+        mockupInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    loadMockup(evt.target.result);
+                    
+                    // Update UI
+                    mockupPreview.src = evt.target.result;
+                    mockupUploadBox.classList.add('has-image');
+                    showStatus('Mockup loaded!');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function loadMockup(url) {
+            fabric.Image.fromURL(url, function(img) {
+                // Clear canvas
+                canvas.clear();
+                colorOverlays = {};
+                
+                // Calculate scale to fit canvas
+                const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+                
+                img.set({
+                    left: canvas.width / 2,
+                    top: canvas.height / 2,
+                    originX: 'center',
+                    originY: 'center',
+                    scaleX: scale,
+                    scaleY: scale,
+                    selectable: false,
+                    evented: false,
+                    id: 'mockup'
+                });
+                
+                canvas.add(img);
+                mockupImage = img;
+                canvas.sendToBack(img);
+                
+                // Show canvas
+                mockupWrapper.style.display = 'block';
+                canvasHint.style.display = 'none';
+                canvasControls.style.display = 'flex';
+                canvasReady = true;
+                
+                canvas.renderAll();
+            });
+        }
+
+        // Design Upload
+        designInput.addEventListener('change', function(e) {
+            Array.from(e.target.files).forEach(file => {
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = function(evt) {
+                        designs.push({
+                            id: Date.now() + Math.random(),
+                            url: evt.target.result,
+                            name: file.name
+                        });
+                        renderDesigns();
+                        showStatus('Design added!');
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        });
+
+        function renderDesigns() {
+            if (designs.length === 0) {
+                designGrid.innerHTML = `
+                    <div class="empty-state" style="grid-column: 1/-1;">
+                        <div class="empty-state-icon">📂</div>
+                        No designs yet.<br>Upload your labels!
+                    </div>`;
+                return;
+            }
+
+            designGrid.innerHTML = designs.map((design, index) => `
+                <div class="photo-item" draggable="true" data-index="${index}">
+                    <img src="${design.url}" alt="${design.name}">
+                    <div class="photo-label">${design.name}</div>
+                    <div class="remove-photo" onclick="removeDesign(${index}, event)">×</div>
+                </div>
+            `).join('');
+
+            // Add drag listeners
+            document.querySelectorAll('.photo-item').forEach(item => {
+                item.addEventListener('dragstart', handleDragStart);
+                item.addEventListener('dragend', handleDragEnd);
+            });
+        }
+
+        function removeDesign(index, event) {
+            event.stopPropagation();
+            designs.splice(index, 1);
+            renderDesigns();
+            showStatus('Design removed');
+        }
+
+        function handleDragStart(e) {
+            if (!canvasReady) {
+                alert('Please upload a mockup template first!');
+                e.preventDefault();
+                return;
+            }
+            draggedDesign = designs[e.target.dataset.index];
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'copy';
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+        }
+
+        // Canvas Drop Zone
+        canvasArea.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            if (canvasReady) {
+                dropIndicator.classList.add('active');
+            }
+        });
+
+        canvasArea.addEventListener('dragleave', function(e) {
+            dropIndicator.classList.remove('active');
+        });
+
+        canvasArea.addEventListener('drop', function(e) {
+            e.preventDefault();
+            dropIndicator.classList.remove('active');
+            
+            if (draggedDesign && canvasReady) {
+                addDesignToCanvas(draggedDesign.url);
+            }
+        });
+
+        function addDesignToCanvas(url) {
+            fabric.Image.fromURL(url, function(img) {
+                // Auto-size to reasonable dimensions
+                const maxWidth = canvas.width * 0.4;
+                const maxHeight = canvas.height * 0.3;
+                const scale = Math.min(maxWidth / img.width, maxHeight / img.height, 1);
+
+                img.set({
+                    left: canvas.width / 2,
+                    top: canvas.height / 2,
+                    scaleX: scale,
+                    scaleY: scale,
+                    originX: 'center',
+                    originY: 'center',
+                    cornerStyle: 'circle',
+                    cornerColor: '#667eea',
+                    cornerStrokeColor: '#fff',
+                    cornerSize: 12,
+                    transparentCorners: false,
+                    borderColor: '#667eea',
+                    borderScaleFactor: 2,
+                    hasRotatingPoint: true,
+                    shadow: {
+                        color: 'rgba(0,0,0,0.4)',
+                        blur: 20,
+                        offsetX: 8,
+                        offsetY: 8
+                    }
+                });
+
+                canvas.add(img);
+                canvas.setActiveObject(img);
+                canvas.renderAll();
+                showStatus('Label placed! Drag to position');
+            });
+        }
+
+        // Scene Color Updates
+        function updateSceneColor(part, color) {
+            document.getElementById(part + 'Hex').textContent = color;
+            document.querySelector(`#${part}Color`).parentElement.style.background = color;
+
+            if (!canvasReady) return;
+
+            // Create or update overlay
+            if (!colorOverlays[part]) {
+                let top, height;
+                if (part === 'wall') {
+                    top = 0; height = canvas.height * 0.6;
+                } else if (part === 'shelf') {
+                    top = canvas.height * 0.65; height = canvas.height * 0.35;
+                } else if (part === 'cap') {
+                    top = canvas.height * 0.55; height = canvas.height * 0.25;
+                }
+
+                const overlay = new fabric.Rect({
+                    left: 0,
+                    top: top,
+                    width: canvas.width,
+                    height: height,
+                    fill: color,
+                    opacity: 0.15,
+                    selectable: false,
+                    evented: false,
+                    id: 'overlay_' + part
+                });
+                
+                colorOverlays[part] = overlay;
+                canvas.add(overlay);
+            } else {
+                colorOverlays[part].set('fill', color);
+            }
+
+            // Stack: overlays -> mockup -> designs
+            Object.values(colorOverlays).forEach(ov => canvas.bringToFront(ov));
+            if (mockupImage) canvas.bringToFront(mockupImage);
+            canvas.renderAll();
+        }
+
+        // Controls
+        function resetTransform() {
+            const obj = canvas.getActiveObject();
+            if (obj && obj.id !== 'mockup' && !obj.id.startsWith('overlay_')) {
+                obj.set({
+                    left: canvas.width / 2,
+                    top: canvas.height / 2,
+                    angle: 0,
+                    scaleX: Math.min(canvas.width * 0.4 / obj.width, canvas.height * 0.3 / obj.height, 1),
+                    scaleY: Math.min(canvas.width * 0.4 / obj.width, canvas.height * 0.3 / obj.height, 1)
+                });
+                canvas.renderAll();
+                showStatus('Position reset');
+            }
+        }
+
+        function clearLabels() {
+            const objects = canvas.getObjects();
+            let count = 0;
+            objects.forEach(obj => {
+                if (obj.id !== 'mockup' && !obj.id.startsWith('overlay_')) {
+                    canvas.remove(obj);
+                    count++;
+                }
+            });
+            if (count > 0) {
+                canvas.renderAll();
+                showStatus(`Cleared ${count} label(s)`);
+            }
+        }
+
+        function downloadMockup() {
+            if (!canvasReady) {
+                alert('Please upload a mockup template first!');
+                return;
+            }
+            
+            const link = document.createElement('a');
+            link.download = 'mockup-' + Date.now() + '.png';
+            link.href = canvas.toDataURL({
+                format: 'png',
+                quality: 1,
+                multiplier: 2 // HD export
+            });
+            link.click();
+            showStatus('Downloaded!');
+        }
+
+        function showStatus(msg) {
+            statusBadge.textContent = '✓ ' + msg;
+            statusBadge.classList.add('show');
+            setTimeout(() => statusBadge.classList.remove('show'), 2000);
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                const active = canvas.getActiveObject();
+                if (active && active.id !== 'mockup' && !active.id.startsWith('overlay_')) {
+                    canvas.remove(active);
+                    canvas.renderAll();
+                    showStatus('Deleted');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
